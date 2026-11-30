@@ -17,7 +17,6 @@ export async function GET(req: Request, { params }: Context) {
   const user = auth.user;
 
   try {
-    // ดึงข้อมูล studentId ล่าสุดของ user จากฐานข้อมูล
     const dbUser =
       user.role === "STUDENT"
         ? await prisma.user.findUnique({
@@ -74,6 +73,47 @@ export async function GET(req: Request, { params }: Context) {
     return NextResponse.json(group);
   } catch {
     return NextResponse.json({ error: "ไม่สามารถดึงข้อมูลกลุ่มได้" }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request, { params }: Context) {
+  const auth = await authorizeApi("TEACHER");
+  if ("response" in auth) return auth.response;
+
+  const { id } = await params;
+  const groupId = Number(id);
+  if (!Number.isInteger(groupId) || groupId <= 0) {
+    return NextResponse.json({ error: "รหัสกลุ่มไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  try {
+    const body = await req.json();
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const faculty = typeof body.faculty === "string" ? body.faculty.trim() : "";
+    const major = typeof body.major === "string" ? body.major.trim() : "";
+
+    if (!name || name.length > 100) {
+      return NextResponse.json({ error: "กรุณากรอกชื่อรายวิชาไม่เกิน 100 ตัวอักษร" }, { status: 400 });
+    }
+
+    const updated = await prisma.studentGroup.updateMany({
+      where: { id: groupId, creatorId: auth.user.id },
+      data: {
+        name,
+        description: description || null,
+        faculty: faculty || null,
+        major: major || null,
+      },
+    });
+
+    if (updated.count === 0) {
+      return NextResponse.json({ error: "ไม่พบรายวิชาหรือไม่มีสิทธิ์แก้ไข" }, { status: 404 });
+    }
+
+    return NextResponse.json({ message: "อัปเดตข้อมูลสำเร็จ" });
+  } catch {
+    return NextResponse.json({ error: "แก้ไขข้อมูลรายวิชาไม่สำเร็จ" }, { status: 500 });
   }
 }
 

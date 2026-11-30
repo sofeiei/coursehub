@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type ProfileData = {
   id: number;
@@ -43,6 +44,7 @@ function resizeImage(file: File, maxSize = 256): Promise<string> {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -51,6 +53,14 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [nameWarning, setNameWarning] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const goBackToPreviousPage = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
 
   useEffect(() => {
     fetch("/api/profile")
@@ -116,6 +126,11 @@ export default function ProfilePage() {
         setNameWarning(false);
         setMessage({ type: "ok", text: "บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว" });
         window.dispatchEvent(new Event("profile-updated"));
+
+        setTimeout(() => {
+          goBackToPreviousPage();
+          router.refresh();
+        }, 800);
       }
     } catch {
       setMessage({ type: "err", text: "เกิดข้อผิดพลาดในการเชื่อมต่อ" });
@@ -149,11 +164,8 @@ export default function ProfilePage() {
     <div className="max-w-2xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold text-[#3b076b]">
-          แก้ไขข้อมูลส่วนตัว (Edit Profile)
+          แก้ไขข้อมูลส่วนตัว
         </h1>
-        <p className="text-sm text-zinc-600 mt-0.5">
-          เปลี่ยนรูปโปรไฟล์ ชื่อที่แสดงในระบบ และรหัสผ่านของคุณ
-        </p>
       </div>
 
       <form
@@ -175,9 +187,6 @@ export default function ProfilePage() {
 
           <div className="space-y-2 text-center sm:text-left">
             <p className="text-sm font-bold text-[#3b076b]">รูปโปรไฟล์ (Profile Picture)</p>
-            <p className="text-xs text-zinc-500">
-              รูปภาพจะแสดงอยู่ด้านหลังชื่อของคุณตรงแถบเมนูด้านบน
-            </p>
             <div className="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
               <label className="px-3.5 py-1.5 rounded-xl bg-[#7c3aed] hover:bg-[#6d28d9] text-white text-xs font-bold cursor-pointer transition">
                 เลือกรูปภาพใหม่
@@ -231,7 +240,7 @@ export default function ProfilePage() {
             />
             {nameWarning && (
               <p className="text-xs font-semibold text-amber-600 mt-1">
-                * ระบบอนุญาตให้กรอกได้เฉพาะตัวอักษรภาษาอังกฤษเท่านั้น
+                ระบบอนุญาตให้กรอกได้เฉพาะตัวอักษรภาษาอังกฤษเท่านั้น
               </p>
             )}
           </div>
@@ -263,12 +272,14 @@ export default function ProfilePage() {
         )}
 
         <div className="flex items-center justify-end gap-3">
-          <Link
-            href="/"
-            className="px-4 py-2.5 rounded-xl border border-[#c4b5fd] bg-white text-xs font-bold text-[#3b076b] hover:bg-[#f5f0ff] transition"
+          <button
+            type="button"
+            onClick={goBackToPreviousPage}
+            disabled={saving}
+            className="px-4 py-2.5 rounded-xl border border-[#c4b5fd] bg-white text-xs font-bold text-[#3b076b] hover:bg-[#f5f0ff] transition cursor-pointer disabled:opacity-50"
           >
             ยกเลิก
-          </Link>
+          </button>
           <button
             type="submit"
             disabled={saving}

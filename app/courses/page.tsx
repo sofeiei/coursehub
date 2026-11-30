@@ -4,13 +4,39 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/context/AuthContext";
 
+const FACULTY_MAJORS: Record<string, string[]> = {
+  "Faculty of Hospitality and Tourism": [
+    "International Hotel, Event, and Restaurant Management",
+    "Tourism and Aviation Business Management",
+    "Entrepreneurship and Business Innovation",
+  ],
+  "Faculty of International Studies": [
+    "International Business",
+    "English for International Business",
+    "Language and Culture (Majors: Chinese, Korean, Thai, European)",
+  ],
+  "Faculty of Technology and Environment": [
+    "Environmental Science and Technology",
+    "Marine Science and Coastal Management",
+    "Geoinformatics",
+  ],
+  "College of Computing": [
+    "Computing",
+    "Digital Engineering",
+    "Digital Business",
+    "Artificial Intelligence and System Engineering (AISE)",
+  ],
+};
+
+const FACULTIES = Object.keys(FACULTY_MAJORS);
+
 type CourseItem = {
   id: number;
   name: string;
   description: string | null;
   faculty?: string | null;
   major?: string | null;
-  creator: { id: number; name: string; faculty?: string | null; major?: string | null };
+  creator: { id: number; name: string };
   _count: { members: number };
 };
 
@@ -19,10 +45,11 @@ export default function CoursesPage() {
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // State สำหรับ Modal แก้ไขห้องเรียน
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  const [editFaculty, setEditFaculty] = useState("");
+  const [editMajor, setEditMajor] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
   const loadCourses = () => {
@@ -42,6 +69,8 @@ export default function CoursesPage() {
     setEditingCourse(course);
     setEditName(course.name);
     setEditDesc(course.description || "");
+    setEditFaculty(course.faculty || "");
+    setEditMajor(course.major || "");
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -55,6 +84,8 @@ export default function CoursesPage() {
       body: JSON.stringify({
         name: editName,
         description: editDesc,
+        faculty: editFaculty,
+        major: editMajor,
       }),
     });
 
@@ -102,7 +133,6 @@ export default function CoursesPage() {
               key={item.id}
               className="w-full p-5 rounded-2xl bg-[#151c2c] border border-[#2a3447] hover:bg-[#1e2638] transition shadow-md"
             >
-              {/* แถวบน: ชื่อวิชา (ซ้าย) ตรงข้ามกับปุ่มแก้ไข (ขวา) */}
               <div className="flex items-start justify-between gap-4">
                 <Link href={`/courses/${item.id}`} className="flex-1 min-w-0 no-underline">
                   <h2 className="text-lg font-extrabold text-[#f59e0b] break-words">
@@ -121,16 +151,19 @@ export default function CoursesPage() {
                 )}
               </div>
 
-              {/* ส่วนล่าง: คำอธิบาย + เส้นคั่นยาวเต็มการ์ด */}
               <Link href={`/courses/${item.id}`} className="block no-underline">
                 {item.description && (
                   <p className="text-sm text-slate-300 line-clamp-2 mt-1.5">
                     {item.description}
                   </p>
                 )}
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 mt-3 pt-3 border-t border-[#2a3447]">
-                  <span>คณะ: {item.creator.faculty}</span>
-                  <span>สาขา: {item.creator.major}</span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 mt-3 pt-3 border-t border-[#2a3447]">
+                  <span>
+                    คณะ: <strong className="text-slate-200">{item.faculty || "-"}</strong>
+                  </span>
+                  <span>
+                    สาขา: <strong className="text-slate-200">{item.major || "-"}</strong>
+                  </span>
                 </div>
               </Link>
             </div>
@@ -138,7 +171,6 @@ export default function CoursesPage() {
         </div>
       )}
 
-      {/* Modal แก้ไขข้อมูลห้องเรียน */}
       {editingCourse && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <form
@@ -158,6 +190,42 @@ export default function CoursesPage() {
                 onChange={(e) => setEditName(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-white outline-none focus:ring-2 focus:ring-[#f59e0b]"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-white mb-1">คณะ</label>
+              <select
+                value={editFaculty}
+                onChange={(e) => {
+                  setEditFaculty(e.target.value);
+                  setEditMajor("");
+                }}
+                className="w-full px-3.5 py-2.5 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-[#f59e0b] font-bold outline-none focus:ring-2 focus:ring-[#f59e0b] cursor-pointer"
+              >
+                <option value="">เลือกคณะ</option>
+                {FACULTIES.map((fac) => (
+                  <option key={fac} value={fac}>
+                    {fac}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-white mb-1">สาขา</label>
+              <select
+                value={editMajor}
+                onChange={(e) => setEditMajor(e.target.value)}
+                disabled={!editFaculty}
+                className="w-full px-3.5 py-2.5 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-[#f59e0b] font-bold outline-none focus:ring-2 focus:ring-[#f59e0b] cursor-pointer disabled:opacity-50"
+              >
+                <option value="">{editFaculty ? "เลือกสาขา" : "กรุณาเลือกคณะก่อน"}</option>
+                {(FACULTY_MAJORS[editFaculty] || []).map((maj) => (
+                  <option key={maj} value={maj}>
+                    {maj}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>

@@ -49,7 +49,7 @@ const MENU_ITEMS = [
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
       </svg>
     ),
-  }
+  },
 ];
 
 export default function UserMenu() {
@@ -108,12 +108,6 @@ export default function UserMenu() {
         <Link href="/login" className={`${btn} bg-white text-[#700d2b]`}>
           Login
         </Link>
-        {/* <Link
-          href="/register"
-          className={`${btn} bg-[#700d2b] text-white hover:text-yellow-300`}
-        >
-          สมัครสมาชิก
-        </Link> */}
       </div>
     );
   }
@@ -123,13 +117,13 @@ export default function UserMenu() {
 
   return (
     <div className="relative" ref={menuRef}>
-      {/* ปุ่มชื่อ + รูปโปรไฟล์วงกลมด้านหลังชื่อ */}
+      {/* ปุ่มชื่อ (ซ่อนในมือถือ) + รูปโปรไฟล์วงกลม */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex items-center gap-2.5 px-2.5 py-1 rounded-xl transition cursor-pointer"
+        className="flex items-center gap-2.5 px-1 sm:px-2.5 py-1 rounded-xl transition cursor-pointer"
       >
-        <span className="text-sm font-bold text-[#3b076b]">
+        <span className="hidden sm:inline text-sm font-bold text-[#3b076b]">
           {currentName}
         </span>
 
@@ -149,28 +143,6 @@ export default function UserMenu() {
       {/* กล่องเมนู Dropdown */}
       {open && (
         <div className="absolute right-0 mt-2 w-44 rounded-2xl border border-slate-600/80 bg-[#1f2937] shadow-2xl z-50 text-sm overflow-hidden">
-          {/* <div className="px-4 py-3 border-b border-white/80 flex items-center gap-3">
-            {avatar ? (
-              <img
-                src={avatar}
-                alt={currentName}
-                className="h-10 w-10 rounded-full object-cover border border-[#f59e0b] shrink-0"
-              />
-            ) : (
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f59e0b] text-white text-sm font-extrabold leading-none shrink-0">
-                {initial}
-              </span>
-            )}
-            <div className="min-w-0">
-              <p className="font-extrabold text-[#f59e0b] truncate">
-                {currentName}
-              </p>
-              <p className="text-xs font-semibold text-[#f59e0b] mt-0.5">
-                {isTeacher ? "อาจารย์ (Teacher)" : "นักศึกษา (Student)"}
-              </p>
-            </div>
-          </div> */}
-
           <div>
             {MENU_ITEMS.map((item) => (
               <Link

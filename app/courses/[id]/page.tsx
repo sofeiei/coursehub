@@ -58,6 +58,15 @@ function formatDateTime(dateStr: string | null) {
   });
 }
 
+// แปลง ISO String เป็นรูปแบบ yyyy-MM-ddTHH:mm สำหรับ input datetime-local
+function toLocalDateTimeInput(dateStr: string | null) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "";
+  const offset = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+}
+
 export default function CourseDetailPage({
   params,
 }: {
@@ -75,7 +84,12 @@ export default function CourseDetailPage({
   const [showNewSection, setShowNewSection] = useState(false);
   const [newSectionTitle, setNewSectionTitle] = useState("");
 
+  // State สำหรับแก้ไขชื่อ Section (วงสีเขียวบน)
+  const [editingSection, setEditingSection] = useState<{ id: number; title: string } | null>(null);
+
+  // State สำหรับสร้าง/แก้ไข Item (วงสีเขียวล่าง)
   const [targetSectionId, setTargetSectionId] = useState<number | null>(null);
+  const [editingItemId, setEditingItemId] = useState<number | null>(null);
   const [itemTitle, setItemTitle] = useState("");
   const [itemDesc, setItemDesc] = useState("");
   const [itemType, setItemType] = useState<"ASSIGNMENT" | "MATERIAL">("ASSIGNMENT");
@@ -86,14 +100,14 @@ export default function CourseDetailPage({
   const [selectedNewIds, setSelectedNewIds] = useState<number[]>([]);
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
 
-  // State สำหรับ Modal ยืนยันการลบที่เข้าธีมเว็บ (ข้อ 3)
+  // Modal ยืนยันการลบเข้าธีมเว็บ
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
     message: string;
     onConfirm: () => Promise<void> | void;
   } | null>(null);
 
-  // State สำหรับ Modal ส่งงาน / ดูงานที่ส่ง (ข้อ 1)
+  // Modal ส่งงาน / ดูงานที่ส่ง
   const [submitModal, setSubmitModal] = useState<{
     sectionId: number;
     item: CourseItem;
@@ -147,6 +161,20 @@ export default function CourseDetailPage({
     }
   };
 
+  const handleUpdateSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSection || !editingSection.title.trim()) return;
+    const res = await fetch(`/api/courses/${id}/sections/${editingSection.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: editingSection.title }),
+    });
+    if (res.ok) {
+      setEditingSection(null);
+      loadCourse();
+    }
+  };
+
   const handleDeleteSection = (sectionId: number) => {
     setConfirmDialog({
       title: "ยืนยันการลบหัวข้อ",
@@ -158,15 +186,40 @@ export default function CourseDetailPage({
     });
   };
 
-  const handleCreateItem = async (e: React.FormEvent) => {
+  // เปิด Modal เพิ่มรายการใหม่
+  const openCreateItemModal = (sectionId: number) => {
+    setTargetSectionId(sectionId);
+    setEditingItemId(null);
+    setItemTitle("");
+    setItemDesc("");
+    setItemType("ASSIGNMENT");
+    setItemOpenedAt("");
+    setItemDueDate("");
+  };
+
+  // เปิด Modal แก้ไขรายการเดิม (วงสีเขียวล่าง)
+  const openEditItemModal = (sectionId: number, item: CourseItem) => {
+    setTargetSectionId(sectionId);
+    setEditingItemId(item.id);
+    setItemTitle(item.title || "");
+    setItemDesc(item.description || "");
+    setItemType(item.type);
+    setItemOpenedAt(toLocalDateTimeInput(item.openedAt));
+    setItemDueDate(toLocalDateTimeInput(item.dueDate));
+  };
+
+  const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    // ข้อ 2: บังคับกรอกชื่อเฉพาะ ASSIGNMENT เท่านั้น (Lecture เว้นว่างได้)
     if (!targetSectionId || (itemType === "ASSIGNMENT" && !itemTitle.trim())) return;
 
-    const res = await fetch(`/api/courses/${id}/sections/${targetSectionId}/items`, {
-      method: "POST",
+    const url = `/api/courses/${id}/sections/${targetSectionId}/items`;
+    const method = editingItemId ? "PATCH" : "POST";
+
+    const res = await fetch(url, {
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        itemId: editingItemId,
         title: itemTitle,
         description: itemDesc,
         type: itemType,
@@ -178,6 +231,7 @@ export default function CourseDetailPage({
     if (res.ok) {
       setExpandedSections((prev) => ({ ...prev, [targetSectionId]: true }));
       setTargetSectionId(null);
+      setEditingItemId(null);
       setItemTitle("");
       setItemDesc("");
       setItemType("ASSIGNMENT");
@@ -385,7 +439,7 @@ export default function CourseDetailPage({
                 type="text"
                 required
                 autoFocus
-                placeholder="เพิ่มหัวข้อใหม่"
+                placeholder="ชื่อหัวข้อใหม่ เช่น Week 1, General..."
                 value={newSectionTitle}
                 onChange={(e) => setNewSectionTitle(e.target.value)}
                 className="flex-1 min-w-[200px] px-3.5 py-2 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-white placeholder-[#7f8999] outline-none focus:ring-2 focus:ring-[#f59e0b]"
@@ -461,9 +515,19 @@ export default function CourseDetailPage({
 
                         {isOwner && (
                           <div className="flex items-center gap-2 ml-3">
+                            {/* วงสีเขียวบน: ปุ่มแก้ไขหัวข้อ */}
                             <button
                               type="button"
-                              onClick={() => setTargetSectionId(section.id)}
+                              onClick={() =>
+                                setEditingSection({ id: section.id, title: section.title })
+                              }
+                              className="text-xs px-3.5 py-1.5 rounded-full bg-[#263042] hover:bg-slate-600 text-slate-200 border border-[#3a465c] font-semibold transition cursor-pointer"
+                            >
+                              แก้ไข
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openCreateItemModal(section.id)}
                               className="text-xs px-3.5 py-1.5 rounded-full bg-yellow-500 hover:bg-yellow-600 text-white font-semibold transition cursor-pointer"
                             >
                               เพิ่มรายการ
@@ -539,7 +603,6 @@ export default function CourseDetailPage({
                                 </div>
 
                                 <div className="flex items-center gap-3 shrink-0">
-                                  {/* ปุ่มส่งงาน / ตรวจงานสำหรับ Assignment (ข้อ 1) */}
                                   {item.type === "ASSIGNMENT" && (
                                     <button
                                       type="button"
@@ -551,13 +614,23 @@ export default function CourseDetailPage({
                                   )}
 
                                   {isOwner && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteItem(section.id, item.id)}
-                                      className="text-xs text-red-400 hover:underline cursor-pointer"
-                                    >
-                                      ลบรายการ
-                                    </button>
+                                    <>
+                                      {/* วงสีเขียวล่าง: ปุ่มแก้ไขรายการ */}
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditItemModal(section.id, item)}
+                                        className="text-xs text-[#f59e0b] hover:underline font-semibold cursor-pointer"
+                                      >
+                                        แก้ไข
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteItem(section.id, item.id)}
+                                        className="text-xs text-red-400 hover:underline font-semibold cursor-pointer"
+                                      >
+                                        ลบรายการ
+                                      </button>
+                                    </>
                                   )}
                                 </div>
                               </div>
@@ -631,14 +704,55 @@ export default function CourseDetailPage({
         )}
       </div>
 
-      {/* Modal สั่งงาน / เพิ่มเอกสาร */}
+      {/* Modal แก้ไขชื่อหัวข้อ (วงสีเขียวบน) */}
+      {editingSection && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <form
+            onSubmit={handleUpdateSection}
+            className="bg-[#151c2c] border border-[#2a3447] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="font-extrabold text-lg text-[#f59e0b]">แก้ไขชื่อหัวข้อ</h3>
+            <div>
+              <label className="block text-xs font-bold text-white mb-1">ชื่อหัวข้อ *</label>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={editingSection.title}
+                onChange={(e) =>
+                  setEditingSection({ ...editingSection, title: e.target.value })
+                }
+                className="w-full px-3.5 py-2.5 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-white outline-none focus:ring-2 focus:ring-[#f59e0b]"
+              />
+            </div>
+            <div className="flex justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEditingSection(null)}
+                className="px-4 py-2 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-slate-200 hover:bg-[#334155] cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm bg-[#f59e0b] text-[#0f172a] rounded-xl font-extrabold cursor-pointer"
+              >
+                บันทึกการแก้ไข
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal เพิ่ม / แก้ไข รายการ (วงสีเขียวล่าง) */}
       {targetSectionId !== null && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
           <form
-            onSubmit={handleCreateItem}
+            onSubmit={handleSaveItem}
             className="bg-[#151c2c] border border-[#2a3447] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4"
           >
             <h3 className="font-extrabold text-lg text-[#f59e0b]">
+              {editingItemId ? "แก้ไขรายการ — " : ""}
               {course.sections.find((s) => s.id === targetSectionId)?.title}
             </h3>
 
@@ -704,7 +818,7 @@ export default function CourseDetailPage({
                   : "คำอธิบายเอกสาร หรือลิงก์ดาวน์โหลด"}
               </label>
               <textarea
-                rows={3}
+                rows={4}
                 placeholder={
                   itemType === "ASSIGNMENT"
                     ? "พิมพ์คำสั่งงาน รายละเอียดการส่ง หรือแปะลิงก์ไฟล์ที่นี่..."
@@ -745,7 +859,10 @@ export default function CourseDetailPage({
             <div className="flex justify-end gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => setTargetSectionId(null)}
+                onClick={() => {
+                  setTargetSectionId(null);
+                  setEditingItemId(null);
+                }}
                 className="px-4 py-2 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-slate-200 hover:bg-[#334155] cursor-pointer"
               >
                 ยกเลิก
@@ -754,14 +871,14 @@ export default function CourseDetailPage({
                 type="submit"
                 className="px-4 py-2 text-sm bg-[#f59e0b] text-[#0f172a] rounded-xl font-extrabold cursor-pointer"
               >
-                บันทึก
+                {editingItemId ? "บันทึกการแก้ไข" : "บันทึก"}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Modal ส่งงาน / ตรวจงาน Assignment (ข้อ 1) */}
+      {/* Modal ส่งงาน / ตรวจงาน Assignment */}
       {submitModal && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-[#151c2c] border border-[#2a3447] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
@@ -940,7 +1057,7 @@ export default function CourseDetailPage({
         </div>
       )}
 
-      {/* Modal ยืนยันการลบเข้าธีม Dark Navy + Amber (ข้อ 3) */}
+      {/* Modal ยืนยันการลบเข้าธีม Dark Navy + Amber */}
       {confirmDialog && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-[#151c2c] border border-[#2a3447] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">

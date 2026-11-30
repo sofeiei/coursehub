@@ -24,10 +24,14 @@ export async function GET(_req: Request, { params }: Context) {
       return NextResponse.json(submissions);
     }
 
-    if (!user.studentId) return NextResponse.json([]);
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { studentId: true },
+    });
+    if (!dbUser?.studentId) return NextResponse.json([]);
 
     const student = await prisma.student.findUnique({
-      where: { studentId: user.studentId },
+      where: { studentId: dbUser.studentId },
     });
     if (!student) return NextResponse.json([]);
 
@@ -54,12 +58,16 @@ export async function POST(req: Request, { params }: Context) {
   const gItemId = Number(itemId);
 
   try {
-    if (!user.studentId) {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { studentId: true },
+    });
+    if (!dbUser?.studentId) {
       return NextResponse.json({ error: "ไม่พบรหัสนักศึกษาในบัญชีผู้ใช้" }, { status: 400 });
     }
 
     const student = await prisma.student.findUnique({
-      where: { studentId: user.studentId },
+      where: { studentId: dbUser.studentId },
     });
     if (!student) {
       return NextResponse.json({ error: "ไม่พบข้อมูลนักศึกษาในระบบ" }, { status: 404 });

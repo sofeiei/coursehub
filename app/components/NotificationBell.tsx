@@ -95,9 +95,9 @@ export default function NotificationBell() {
         )}
       </button>
 
-      {/* กล่อง Dropdown รายการแจ้งเตือน */}
+      {/* กล่อง Dropdown รายการแจ้งเตือน (มือถือเต็มจอพอดีขอบ / เดสท็อปชิดขวาใต้กระดิ่ง) */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2.5 w-80 sm:w-96 rounded-2xl border border-[#2a3447] bg-[#151c2c] shadow-2xl overflow-hidden z-50">
+        <div className="fixed inset-x-3 top-16 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2.5 sm:w-96 rounded-2xl border border-[#2a3447] bg-[#151c2c] shadow-2xl overflow-hidden z-50">
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#2a3447] bg-[#1e2638]">
             <span className="text-sm font-extrabold text-[#f59e0b]">
               การแจ้งเตือน {unreadCount > 0 && `(${unreadCount} ใหม่)`}

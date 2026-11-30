@@ -132,3 +132,47 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "สร้างรายวิชาไม่สำเร็จ" }, { status: 500 });
   }
 }
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await authorizeApi("TEACHER");
+  if ("response" in auth) return auth.response;
+
+  const { id } = await params;
+  const groupId = Number(id);
+
+  try {
+    const body = await req.json();
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const description =
+      typeof body.description === "string" ? body.description.trim() : "";
+
+    if (!name || name.length > 200) {
+      return NextResponse.json(
+        { error: "กรุณากรอกชื่อรายวิชา (ไม่เกิน 200 ตัวอักษร)" },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.studentGroup.updateMany({
+      where: { id: groupId, creatorId: auth.user.id },
+      data: {
+        name,
+        description: description || null,
+      },
+    });
+
+    if (updated.count === 0) {
+      return NextResponse.json(
+        { error: "ไม่พบรายวิชาหรือไม่มีสิทธิ์แก้ไข" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ message: "อัปเดตรายวิชาสำเร็จ" });
+  } catch {
+    return NextResponse.json({ error: "แก้ไขรายวิชาไม่สำเร็จ" }, { status: 500 });
+  }
+}

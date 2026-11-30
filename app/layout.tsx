@@ -6,6 +6,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider } from "./context/AuthContext";
 import UserMenu from "./components/UserMenu";
 import MobileNavigation from "./components/MobileNavigation";
+import NotificationToast from "./components/NotificationToast";
 import { getSession } from "@/lib/session";
 
 const notoSansThai = Noto_Sans_Thai({ subsets: ["thai"] });
@@ -43,6 +44,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6">
               {children}
             </main>
+
+            {/* กล่องแจ้งเตือนเด้งมุมขวาล่างทุกหน้า */}
+            <NotificationToast />
           </ThemeProvider>
         </AuthProvider>
       </body>

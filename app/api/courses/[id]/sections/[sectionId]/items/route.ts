@@ -30,8 +30,11 @@ export async function POST(req: Request, { params }: Context) {
     const openedAt = body.openedAt ? new Date(body.openedAt) : null;
     const dueDate = body.dueDate ? new Date(body.dueDate) : null;
 
-    if (!title || title.length > 200) {
+    if (type === "ASSIGNMENT" && !title) {
       return NextResponse.json({ error: "กรุณากรอกชื่องาน/รายการ" }, { status: 400 });
+    }
+    if (title.length > 200) {
+      return NextResponse.json({ error: "ชื่อรายการ" }, { status: 400 });
     }
 
     const item = await prisma.groupItem.create({
@@ -44,6 +47,30 @@ export async function POST(req: Request, { params }: Context) {
         sectionId: secId,
       },
     });
+
+    // ข้อ 5: สร้างการแจ้งเตือนให้นักศึกษาในห้องทันทีเมื่ออาจารย์สั่ง Assignment
+    if (type === "ASSIGNMENT") {
+      const members = await prisma.studentGroupMember.findMany({
+        where: { groupId },
+        include: { student: true },
+      });
+      const studentCodes = members.map((m) => m.student.studentId);
+      const usersToNotify = await prisma.user.findMany({
+        where: { studentId: { in: studentCodes } },
+        select: { id: true },
+      });
+
+      if (usersToNotify.length > 0) {
+        await prisma.notification.createMany({
+          data: usersToNotify.map((u) => ({
+            userId: u.id,
+            title: "มีงานใหม่ที่ได้รับมอบหมาย",
+            message: `อาจารย์สั่งงาน "${title}" ในหัวข้อ ${section.title}`,
+            link: `/courses/${groupId}`,
+          })),
+        });
+      }
+    }
 
     return NextResponse.json(item, { status: 201 });
   } catch {

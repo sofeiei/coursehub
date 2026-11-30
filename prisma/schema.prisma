@@ -48,6 +48,7 @@ model Student {
   image        String?
   createdAt    DateTime             @default(now())
   groups       StudentGroupMember[]
+  submissions  Submission[]
 }
 
 model StudentGroup {
@@ -97,6 +98,21 @@ model GroupItem {
   createdAt   DateTime     @default(now())
   sectionId   Int
   section     GroupSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  submissions Submission[]
 
   @@index([sectionId])
+}
+
+model Submission {
+  id          Int       @id @default(autoincrement())
+  itemId      Int
+  item        GroupItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  studentId   Int
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  content     String?
+  fileUrl     String?
+  submittedAt DateTime  @default(now())
+
+  @@unique([itemId, studentId])
+  @@index([itemId])
 }

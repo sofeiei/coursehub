@@ -12,88 +12,63 @@ type CourseItem = {
   _count: { members: number };
 };
 
-type NotificationItem = {
-  id: number;
-  title: string;
-  message: string;
-  link: string | null;
-  isRead: boolean;
-  createdAt: string;
-};
-
 export default function CoursesPage() {
   const { user } = useAuth();
   const [courses, setCourses] = useState<CourseItem[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/courses").then((res) => res.json()),
-      fetch("/api/notifications").then((res) => res.json()).catch(() => []),
-    ])
-      .then(([coursesData, notifData]) => {
-        if (Array.isArray(coursesData)) setCourses(coursesData);
-        if (Array.isArray(notifData)) {
-          setNotifications(notifData.filter((n: NotificationItem) => !n.isRead));
-        }
+  // State สำหรับ Modal แก้ไขห้องเรียน (ข้อ 4)
+  const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const loadCourses = () => {
+    fetch("/api/courses")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) setCourses(data);
       })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadCourses();
   }, []);
 
-  const markAsRead = async (id: number) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-    await fetch("/api/notifications", {
+  const openEditModal = (course: CourseItem) => {
+    setEditingCourse(course);
+    setEditName(course.name);
+    setEditDesc(course.description || "");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCourse || !editName.trim()) return;
+    setSavingEdit(true);
+
+    const res = await fetch(`/api/courses/${editingCourse.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({
+        name: editName,
+        description: editDesc,
+      }),
     });
+
+    setSavingEdit(false);
+    if (res.ok) {
+      setEditingCourse(null);
+      loadCourses();
+    }
   };
 
   return (
     <div className="max-w-5xl mx-auto p-6">
-      {/* แถบแจ้งเตือนเมื่ออาจารย์เพิ่มเข้าห้องเรียน */}
-      {notifications.length > 0 && (
-        <div className="mb-6 space-y-2.5">
-          {notifications.map((notif) => (
-            <div
-              key={notif.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f59e0b]/50 bg-[#0f172a] px-4 py-3.5 text-white shadow-sm"
-            >
-              <div className="flex items-start gap-3">
-                <span className="mt-1 h-2.5 w-2.5 rounded-full bg-[#f59e0b] shrink-0 animate-pulse" />
-                <div>
-                  <p className="text-sm font-bold text-[#f59e0b]">{notif.title}</p>
-                  <p className="text-xs sm:text-sm text-slate-200 mt-0.5">{notif.message}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 ml-auto">
-                {notif.link && (
-                  <Link
-                    href={notif.link}
-                    onClick={() => markAsRead(notif.id)}
-                    className="px-3 py-1.5 rounded-xl bg-[#f59e0b] text-slate-950 text-xs font-bold hover:opacity-90 transition"
-                  >
-                    เข้าสู่ห้องเรียน
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => markAsRead(notif.id)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-600 text-xs text-slate-300 hover:bg-slate-800 transition"
-                >
-                  รับทราบ
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#3b076b]">ห้องเรียนของฉัน</h1>
-          <p className="text-sm text-zinc-600 mt-1">
+          <h1 className="text-2xl font-extrabold text-[#f59e0b]">ห้องเรียนของฉัน</h1>
+          <p className="text-sm text-slate-400 mt-1">
             {user?.role === "TEACHER"
               ? "ห้องเรียนที่คุณสร้าง"
               : "ห้องเรียนที่คุณได้รับเชิญเข้าร่วม"}
@@ -103,7 +78,7 @@ export default function CoursesPage() {
         {user?.role === "TEACHER" && (
           <Link
             href="/courses/create"
-            className="px-4 py-2 bg-[#700d2b] hover:opacity-90 text-white rounded-xl font-semibold transition shadow-xs"
+            className="px-4 py-2 bg-[#f59e0b] hover:opacity-90 text-[#0f172a] rounded-xl font-extrabold transition shadow-xs"
           >
             + สร้างห้องเรียนใหม่
           </Link>
@@ -111,35 +86,107 @@ export default function CoursesPage() {
       </div>
 
       {loading ? (
-        <p className="text-zinc-500">กำลังโหลดข้อมูลห้องเรียน...</p>
+        <p className="text-[#f59e0b] font-bold animate-pulse">กำลังโหลดข้อมูลห้องเรียน...</p>
       ) : courses.length === 0 ? (
-        <div className="border border-dashed border-[#c4b5fd] bg-[#f3e8ff] rounded-2xl p-10 text-center text-zinc-600">
+        <div className="border border-dashed border-[#3a465c] bg-[#151c2c] rounded-2xl p-10 text-center text-slate-400">
           {user?.role === "TEACHER"
             ? "คุณยังไม่ได้สร้างห้องเรียน กดปุ่ม '+ สร้างห้องเรียนใหม่' เพื่อเริ่มต้น"
             : "คุณยังไม่ได้อยู่ในห้องเรียนใดๆ"}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        /* ข้อ 4: ขยายการ์ดแต่ละห้องเรียนให้ยาวเต็มความกว้าง 100% (flex-col w-full) */
+        <div className="flex flex-col gap-4 w-full">
           {courses.map((item) => (
-            <Link
+            <div
               key={item.id}
-              href={`/courses/${item.id}`}
-              className="block p-5 rounded-2xl bg-[#f3e8ff] border border-[#d8b4fe] hover:border-[#700d2b] transition shadow-xs"
+              className="w-full flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl bg-[#151c2c] border border-[#2a3447] hover:border-[#f59e0b] transition shadow-md"
             >
-              <h2 className="text-lg font-extrabold text-[#3b076b] mb-1">{item.name}</h2>
-              {item.description && (
-                <p className="text-sm text-zinc-600 line-clamp-2 mb-3">
-                  {item.description}
-                </p>
+              {/* ฝั่งซ้าย: รายละเอียดวิชา (คลิกเพื่อเข้าห้อง) */}
+              <Link href={`/courses/${item.id}`} className="flex-1 min-w-[240px]">
+                <h2 className="text-lg font-extrabold text-[#f59e0b] hover:underline">
+                  {item.name}
+                </h2>
+                {item.description && (
+                  <p className="text-sm text-slate-300 line-clamp-2 mt-1">
+                    {item.description}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 mt-3 pt-3 border-t border-[#2a3447]">
+                  <span>ผู้ดูแล: {item.creator.name}</span>
+                  <span className="font-bold text-[#f59e0b]">
+                    สมาชิก {item._count.members} คน
+                  </span>
+                </div>
+              </Link>
+
+              {/* ฝั่งขวา: ปุ่มแก้ไขห้องเรียน (ตามจุดสีฟ้า) */}
+              {user?.role === "TEACHER" && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    className="px-4 py-2 rounded-xl bg-[#263042] hover:bg-[#f59e0b] text-slate-200 hover:text-[#0f172a] border border-[#3a465c] hover:border-[#f59e0b] text-xs font-extrabold transition cursor-pointer"
+                  >
+                    แก้ไข
+                  </button>
+                </div>
               )}
-              <div className="flex items-center justify-between text-xs text-zinc-600 pt-3 border-t border-[#e9d5ff]">
-                <span>ผู้ดูแล: {item.creator.name}</span>
-                <span className="font-bold text-[#700d2b]">
-                  สมาชิก {item._count.members} คน
-                </span>
-              </div>
-            </Link>
+            </div>
           ))}
+        </div>
+      )}
+
+      {/* Modal แก้ไขข้อมูลห้องเรียน */}
+      {editingCourse && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <form
+            onSubmit={handleSaveEdit}
+            className="bg-[#151c2c] border border-[#2a3447] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="font-extrabold text-lg text-[#f59e0b]">แก้ไขข้อมูลห้องเรียน</h3>
+
+            <div>
+              <label className="block text-xs font-bold text-white mb-1">
+                ชื่อรายวิชา / รหัสวิชา *
+              </label>
+              <input
+                type="text"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-white outline-none focus:ring-2 focus:ring-[#f59e0b]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-white mb-1">
+                คำอธิบายรายวิชา (ไม่บังคับ)
+              </label>
+              <textarea
+                rows={3}
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-white outline-none focus:ring-2 focus:ring-[#f59e0b]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="px-4 py-2 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-slate-200 hover:bg-[#334155] cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="px-4 py-2 text-sm bg-[#f59e0b] text-[#0f172a] rounded-xl font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                {savingEdit ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

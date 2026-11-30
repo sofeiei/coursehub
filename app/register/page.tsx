@@ -7,6 +7,32 @@ import { registerSchema } from "@/lib/authSchema";
 type Role = "STUDENT" | "TEACHER";
 const YEAR_LIST = Array.from({ length: 6 }, (_, i) => `ชั้นปีที่ ${i + 1}`);
 
+const FACULTY_MAJORS: Record<string, string[]> = {
+  "Faculty of Hospitality and Tourism": [
+    "International Hotel, Event, and Restaurant Management",
+    "Tourism and Aviation Business Management",
+    "Entrepreneurship and Business Innovation",
+  ],
+  "Faculty of International Studies": [
+    "International Business",
+    "English for International Business",
+    "Language and Culture (Majors: Chinese, Korean, Thai, European)",
+  ],
+  "Faculty of Technology and Environment": [
+    "Environmental Science and Technology",
+    "Marine Science and Coastal Management",
+    "Geoinformatics",
+  ],
+  "College of Computing": [
+    "Computing",
+    "Digital Engineering",
+    "Digital Business",
+    "Artificial Intelligence and System Engineering (AISE)",
+  ],
+};
+
+const FACULTIES = Object.keys(FACULTY_MAJORS);
+
 function inferYearFromId(studentId: string): string | null {
   if (/^\d{2}/.test(studentId)) {
     const enrollYear = Number(studentId.slice(0, 2));
@@ -26,13 +52,20 @@ export default function RegisterPage() {
     name: "",
     password: "",
     role: "STUDENT" as Role,
-    year: "ชั้นปีที่ 1",
+    year: "",
     faculty: "",
     major: "",
     teacherCode: "",
   });
+
   const [isYearOpen, setIsYearOpen] = useState(false);
+  const [isFacultyOpen, setIsFacultyOpen] = useState(false);
+  const [isMajorOpen, setIsMajorOpen] = useState(false);
+
   const yearDropdownRef = useRef<HTMLDivElement>(null);
+  const facultyDropdownRef = useRef<HTMLDivElement>(null);
+  const majorDropdownRef = useRef<HTMLDivElement>(null);
+
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
@@ -41,11 +74,15 @@ export default function RegisterPage() {
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        yearDropdownRef.current &&
-        !yearDropdownRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Node;
+      if (yearDropdownRef.current && !yearDropdownRef.current.contains(target)) {
         setIsYearOpen(false);
+      }
+      if (facultyDropdownRef.current && !facultyDropdownRef.current.contains(target)) {
+        setIsFacultyOpen(false);
+      }
+      if (majorDropdownRef.current && !majorDropdownRef.current.contains(target)) {
+        setIsMajorOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -93,7 +130,7 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...result.data,
-          year: form.role === "STUDENT" ? form.year : undefined,
+          year: form.role === "STUDENT" && form.year ? form.year : undefined,
           facultyMajor:
             form.role === "STUDENT" && combinedFacultyMajor
               ? combinedFacultyMajor
@@ -114,13 +151,15 @@ export default function RegisterPage() {
     }
   };
 
+  const availableMajors = FACULTY_MAJORS[form.faculty] || [];
+
   return (
     <div className="max-w-md mx-auto bg-[#151c2c] p-8 rounded-3xl shadow-xl border border-[#2a3447] mt-10 animate-fade-in">
       <h2 className="text-3xl font-extrabold text-white mb-6 text-center">สมัครสมาชิก</h2>
 
       {error && (
         <div className="bg-red-500/15 text-red-300 p-4 rounded-2xl mb-6 text-sm font-bold text-center border border-red-500/30">
-          * {error}
+          {error}
         </div>
       )}
 
@@ -192,18 +231,29 @@ export default function RegisterPage() {
 
         {form.role === "STUDENT" && (
           <>
+            {/* 1. ชั้นปี */}
             <div ref={yearDropdownRef} className="relative">
               <label className="text-sm font-bold text-white ml-1">ชั้นปี</label>
               <button
                 type="button"
-                onClick={() => setIsYearOpen((prev) => !prev)}
+                onClick={() => {
+                  setIsYearOpen((prev) => !prev);
+                  setIsFacultyOpen(false);
+                  setIsMajorOpen(false);
+                }}
                 className={`w-full p-4 bg-[#263042] text-white rounded-2xl mt-1.5 border transition-all flex items-center justify-between cursor-pointer ${
                   isYearOpen
                     ? "border-[#f59e0b] ring-2 ring-[#f59e0b]"
                     : "border-[#3a465c] hover:border-slate-500"
                 }`}
               >
-                <span className="font-bold text-[#f59e0b]">{form.year}</span>
+                <span
+                  className={` ${
+                    form.year ? "text-[#f59e0b]" : "text-[#7f8999] font-normal"
+                  }`}
+                >
+                  {form.year || "เลือกชั้นปี"}
+                </span>
                 <svg
                   className={`w-5 h-5 text-slate-300 transition-transform duration-200 ${
                     isYearOpen ? "rotate-180 text-[#f59e0b]" : ""
@@ -260,26 +310,167 @@ export default function RegisterPage() {
               )}
             </div>
 
-            <div>
+            {/* 2. คณะ */}
+            <div ref={facultyDropdownRef} className="relative">
               <label className="text-sm font-bold text-white ml-1">คณะ</label>
-              <input
-                type="text"
-                placeholder="Ex. CoC"
-                className={inputCls}
-                value={form.faculty}
-                onChange={(e) => setForm({ ...form, faculty: e.target.value })}
-              />
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFacultyOpen((prev) => !prev);
+                  setIsYearOpen(false);
+                  setIsMajorOpen(false);
+                }}
+                className={`w-full p-4 bg-[#263042] text-white rounded-2xl mt-1.5 border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                  isFacultyOpen
+                    ? "border-[#f59e0b] ring-2 ring-[#f59e0b]"
+                    : "border-[#3a465c] hover:border-slate-500"
+                }`}
+              >
+                <span
+                  className={`truncate ${
+                    form.faculty ? "text-[#f59e0b]" : "text-[#7f8999] font-normal"
+                  }`}
+                >
+                  {form.faculty || "เลือกคณะ"}
+                </span>
+                <svg
+                  className={`w-5 h-5 text-slate-300 shrink-0 transition-transform duration-200 ${
+                    isFacultyOpen ? "rotate-180 text-[#f59e0b]" : ""
+                  }`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.5}
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {isFacultyOpen && (
+                <div className="absolute left-0 right-0 mt-2 max-h-60 overflow-y-auto bg-[#1e2638] border border-[#3a465c] rounded-2xl shadow-2xl divide-y divide-[#2a3447] z-30">
+                  {FACULTIES.map((fac) => {
+                    const isSelected = form.faculty === fac;
+                    return (
+                      <button
+                        key={fac}
+                        type="button"
+                        onClick={() => {
+                          setForm({
+                            ...form,
+                            faculty: fac,
+                            major: form.faculty === fac ? form.major : "",
+                          });
+                          setIsFacultyOpen(false);
+                        }}
+                        className={`w-full px-4 py-3.5 text-left text-sm font-bold flex items-start gap-3 transition cursor-pointer ${
+                          isSelected
+                            ? "bg-[#2a3447] text-white"
+                            : "text-slate-200 hover:bg-[#263042]"
+                        }`}
+                      >
+                        <span className="w-4 mt-0.5 shrink-0 flex items-center justify-center text-[#f59e0b]">
+                          {isSelected && (
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={3}
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M5 13l4 4L19 7"
+                              />
+                            </svg>
+                          )}
+                        </span>
+                        <span className="leading-snug">{fac}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="text-sm font-bold text-white ml-1">สาขา</label>
-              <input
-                type="text"
-                placeholder="Ex. AISE"
-                className={inputCls}
-                value={form.major}
-                onChange={(e) => setForm({ ...form, major: e.target.value })}
-              />
+            {/* 3. สาขา (เปลี่ยนอัตโนมัติตามคณะที่เลือก) */}
+            <div ref={majorDropdownRef} className="relative">
+              <label className="text-sm text-white ml-1">สาขา</label>
+              <button
+                type="button"
+                disabled={!form.faculty}
+                onClick={() => {
+                  setIsMajorOpen((prev) => !prev);
+                  setIsYearOpen(false);
+                  setIsFacultyOpen(false);
+                }}
+                className={`w-full p-4 bg-[#263042] text-white rounded-2xl mt-1.5 border transition-all flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  isMajorOpen
+                    ? "border-[#f59e0b] ring-2 ring-[#f59e0b]"
+                    : "border-[#3a465c] hover:border-slate-500"
+                }`}
+              >
+                <span
+                  className={`truncate ${
+                    form.major ? "text-[#f59e0b]" : "text-[#7f8999] font-normal"
+                  }`}
+                >
+                  {form.major || (form.faculty ? "เลือกสาขา" : "กรุณาเลือกคณะก่อน")}
+                </span>
+                <svg
+                  className={`w-5 h-5 text-slate-300 shrink-0 transition-transform duration-200 ${
+                    isMajorOpen ? "rotate-180 text-[#f59e0b]" : ""
+                  }`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.5}
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {isMajorOpen && availableMajors.length > 0 && (
+                <div className="absolute left-0 right-0 mt-2 max-h-60 overflow-y-auto bg-[#1e2638] border border-[#3a465c] rounded-2xl shadow-2xl divide-y divide-[#2a3447] z-30">
+                  {availableMajors.map((maj) => {
+                    const isSelected = form.major === maj;
+                    return (
+                      <button
+                        key={maj}
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, major: maj });
+                          setIsMajorOpen(false);
+                        }}
+                        className={`w-full px-4 py-3.5 text-left text-sm font-bold flex items-start gap-3 transition cursor-pointer ${
+                          isSelected
+                            ? "bg-[#2a3447] text-white"
+                            : "text-slate-200 hover:bg-[#263042]"
+                        }`}
+                      >
+                        <span className="w-4 mt-0.5 shrink-0 flex items-center justify-center text-[#f59e0b]">
+                          {isSelected && (
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={3}
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M5 13l4 4L19 7"
+                              />
+                            </svg>
+                          )}
+                        </span>
+                        <span className="leading-snug">{maj}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </>
         )}

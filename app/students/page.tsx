@@ -14,6 +14,24 @@ function getYearLevel(studentId: string, savedYear?: string | number | null) {
   return "-";
 }
 
+function splitFacultyAndMajor(std: any) {
+  const rawFaculty = (std.faculty || "").trim();
+  const rawMajor = (std.major || std.department || "").trim();
+
+  if (rawFaculty || rawMajor) {
+    return { faculty: rawFaculty, major: rawMajor };
+  }
+
+  const combined = (std.facultyMajor || "").trim();
+  if (!combined) return { faculty: "", major: "" };
+
+  const parts = combined.split(/\s*-\s*/);
+  return {
+    faculty: parts[0] || "",
+    major: parts.slice(1).join(" - ") || "",
+  };
+}
+
 const SORT_OPTIONS = [
   { value: "STUDENT_ID", label: "เรียงตามรหัส" },
   { value: "NAME", label: "เรียงตามชื่อ" },
@@ -50,16 +68,18 @@ export default function StudentList() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const enrichedStudents = students.map((std) => ({
-    ...std,
-    resolvedYear: getYearLevel(std.studentId, std.year || std.classYear),
-    resolvedFacultyMajor:
-      [std.faculty, std.major || std.department].filter(Boolean).join(" - ") ||
-      std.facultyMajor ||
-      "",
-  }));
+  const enrichedStudents = students.map((std) => {
+    const { faculty, major } = splitFacultyAndMajor(std);
+    return {
+      ...std,
+      resolvedYear: getYearLevel(std.studentId, std.year || std.classYear),
+      resolvedFaculty: faculty,
+      resolvedMajor: major,
+      resolvedFacultyMajor: [faculty, major].filter(Boolean).join(" - "),
+    };
+  });
 
-  // สร้างรายการชั้นปีใน Dropdown อัตโนมัติตามข้อมูลจริงของนักศึกษา (อย่างน้อยมี ปี 1-4 และเพิ่มตามปีสูงสุดที่มีจริง)
+  // สร้างรายการชั้นปีใน Dropdown อัตโนมัติตามข้อมูลจริงของนักศึกษา
   const yearFilterOptions = (() => {
     const yearSet = new Set<string>(["ชั้นปีที่ 1", "ชั้นปีที่ 2", "ชั้นปีที่ 3", "ชั้นปีที่ 4"]);
     let hasUnknown = false;
@@ -128,16 +148,15 @@ export default function StudentList() {
         <p className="text-slate-300 text-sm mt-1">
           รวมรายชื่อนักศึกษาทั้งหมด
         </p>
-
       </div>
 
       <div className="bg-[#151c2c] rounded-3xl border border-[#2a3447] shadow-xl">
         <div className="p-5 sm:p-6 border-b border-[#2a3447] space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-extrabold text-[#f59e0b]">รายชื่อนักศึกษา</h2>
-              <span className="px-4 py-1.5 rounded-full text-xs font-extrabold text-[#f59e0b]">
-                ทั้งหมด {enrichedStudents.length} คน
-              </span>
+            <span className="px-4 py-1.5 rounded-full text-xs font-extrabold text-[#f59e0b]">
+              ทั้งหมด {enrichedStudents.length} คน
+            </span>
           </div>
 
           <div ref={dropdownRef} className="flex flex-wrap items-center gap-3">
@@ -151,8 +170,9 @@ export default function StudentList() {
               >
                 <span>{currentYearLabel}</span>
                 <svg
-                  className={`w-4 h-4 transition-transform duration-200 ${openDropdown === "YEAR" ? "rotate-180" : ""
-                    }`}
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    openDropdown === "YEAR" ? "rotate-180" : ""
+                  }`}
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={2.5}
@@ -179,10 +199,11 @@ export default function StudentList() {
                           setYearFilter(opt.value);
                           setOpenDropdown(null);
                         }}
-                        className={`w-full px-4 py-3.5 text-left text-sm font-bold flex items-center justify-between transition cursor-pointer ${isSelected
+                        className={`w-full px-4 py-3.5 text-left text-sm font-bold flex items-center justify-between transition cursor-pointer ${
+                          isSelected
                             ? "bg-[#2a3447] text-white"
                             : "text-slate-200 hover:bg-[#263042]"
-                          }`}
+                        }`}
                       >
                         <div className="flex items-center gap-3">
                           <span className="w-4 flex items-center justify-center text-[#f59e0b]">
@@ -222,8 +243,9 @@ export default function StudentList() {
               >
                 <span>{currentSortLabel}</span>
                 <svg
-                  className={`w-4 h-4 transition-transform duration-200 ${openDropdown === "SORT" ? "rotate-180" : ""
-                    }`}
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    openDropdown === "SORT" ? "rotate-180" : ""
+                  }`}
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={2.5}
@@ -245,10 +267,11 @@ export default function StudentList() {
                           setSortBy(opt.value);
                           setOpenDropdown(null);
                         }}
-                        className={`w-full px-4 py-3.5 text-left text-sm font-bold flex items-center gap-3 transition cursor-pointer ${isSelected
+                        className={`w-full px-4 py-3.5 text-left text-sm font-bold flex items-center gap-3 transition cursor-pointer ${
+                          isSelected
                             ? "bg-[#2a3447] text-white"
                             : "text-slate-200 hover:bg-[#263042]"
-                          }`}
+                        }`}
                       >
                         <span className="w-4 flex items-center justify-center text-[#f59e0b]">
                           {isSelected && (
@@ -316,19 +339,29 @@ export default function StudentList() {
                   )}
 
                   <div className="min-w-0">
+                    {/* บรรทัดที่ 1: ชื่อ-นามสกุล */}
                     <p className="font-extrabold text-white text-sm sm:text-base truncate">
                       {std.name}
                     </p>
-                    <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                      <p className="text-xs font-bold text-[#f59e0b]">
+
+                    {/* บรรทัดที่ 2: รหัสนศ. และ คณะ */}
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      <p className="text-xs font-bold text-yellow-500">
                         {std.studentId}
                       </p>
-                      {std.resolvedFacultyMajor && (
-                        <span className="text-xs font-medium text-slate-400 truncate">
-                          • {std.resolvedFacultyMajor}
+                    </div>
+
+                    {/* บรรทัดที่ 3: สาขา อยู่ข้างล่าง */}
+                    {std.resolvedFaculty && (
+                        <span className="text-xs font-medium text-pink-500">
+                          {std.resolvedFaculty}
                         </span>
                       )}
-                    </div>
+                    {std.resolvedMajor && (
+                      <p className="text-xs text-white mt-0.5 leading-snug">
+                        {std.resolvedMajor}
+                      </p>
+                    )}
                   </div>
                 </div>
 

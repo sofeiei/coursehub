@@ -8,7 +8,9 @@ type CourseItem = {
   id: number;
   name: string;
   description: string | null;
-  creator: { id: number; name: string };
+  faculty?: string | null;
+  major?: string | null;
+  creator: { id: number; name: string; faculty?: string | null; major?: string | null };
   _count: { members: number };
 };
 
@@ -17,7 +19,7 @@ export default function CoursesPage() {
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // State สำหรับ Modal แก้ไขห้องเรียน (ข้อ 4)
+  // State สำหรับ Modal แก้ไขห้องเรียน
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
@@ -67,20 +69,20 @@ export default function CoursesPage() {
     <div className="max-w-5xl mx-auto p-6">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#f59e0b]">ห้องเรียนของฉัน</h1>
+          <h1 className="text-2xl font-extrabold text-[#f59e0b]">Courses Overview</h1>
           <p className="text-sm text-slate-400 mt-1">
             {user?.role === "TEACHER"
-              ? "ห้องเรียนที่คุณสร้าง"
-              : "ห้องเรียนที่คุณได้รับเชิญเข้าร่วม"}
+              ? "นี่คือรายวิชาที่คุณสร้างขึ้น"
+              : "นี่คือรายวิชาที่คุณเข้าร่วม"}
           </p>
         </div>
 
         {user?.role === "TEACHER" && (
           <Link
             href="/courses/create"
-            className="px-4 py-2 bg-[#f59e0b] hover:opacity-90 text-[#0f172a] rounded-xl font-extrabold transition shadow-xs"
+            className="px-3 py-2 bg-[#f59e0b] hover:opacity-90 text-[#0f172a] rounded-3xl font-extrabold transition shadow-xs"
           >
-            + สร้างห้องเรียนใหม่
+            สร้างห้องใหม่
           </Link>
         )}
       </div>
@@ -90,47 +92,47 @@ export default function CoursesPage() {
       ) : courses.length === 0 ? (
         <div className="border border-dashed border-[#3a465c] bg-[#151c2c] rounded-2xl p-10 text-center text-slate-400">
           {user?.role === "TEACHER"
-            ? "คุณยังไม่ได้สร้างห้องเรียน กดปุ่ม '+ สร้างห้องเรียนใหม่' เพื่อเริ่มต้น"
+            ? "คุณยังไม่ได้สร้างห้องเรียน กดปุ่ม 'สร้างห้องใหม่' เพื่อเริ่มต้น"
             : "คุณยังไม่ได้อยู่ในห้องเรียนใดๆ"}
         </div>
       ) : (
-        /* ข้อ 4: ขยายการ์ดแต่ละห้องเรียนให้ยาวเต็มความกว้าง 100% (flex-col w-full) */
         <div className="flex flex-col gap-4 w-full">
           {courses.map((item) => (
             <div
               key={item.id}
-              className="w-full flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl bg-[#151c2c] border border-[#2a3447] hover:border-[#f59e0b] transition shadow-md"
+              className="w-full p-5 rounded-2xl bg-[#151c2c] border border-[#2a3447] hover:bg-[#1e2638] transition shadow-md"
             >
-              {/* ฝั่งซ้าย: รายละเอียดวิชา (คลิกเพื่อเข้าห้อง) */}
-              <Link href={`/courses/${item.id}`} className="flex-1 min-w-[240px]">
-                <h2 className="text-lg font-extrabold text-[#f59e0b] hover:underline">
-                  {item.name}
-                </h2>
+              {/* แถวบน: ชื่อวิชา (ซ้าย) ตรงข้ามกับปุ่มแก้ไข (ขวา) */}
+              <div className="flex items-start justify-between gap-4">
+                <Link href={`/courses/${item.id}`} className="flex-1 min-w-0 no-underline">
+                  <h2 className="text-lg font-extrabold text-[#f59e0b] break-words">
+                    {item.name}
+                  </h2>
+                </Link>
+
+                {user?.role === "TEACHER" && (
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    className="shrink-0 px-3 py-2 text-red-500 hover:text-[#f59e0b] text-xs font-extrabold transition cursor-pointer"
+                  >
+                    แก้ไข
+                  </button>
+                )}
+              </div>
+
+              {/* ส่วนล่าง: คำอธิบาย + เส้นคั่นยาวเต็มการ์ด */}
+              <Link href={`/courses/${item.id}`} className="block no-underline">
                 {item.description && (
-                  <p className="text-sm text-slate-300 line-clamp-2 mt-1">
+                  <p className="text-sm text-slate-300 line-clamp-2 mt-1.5">
                     {item.description}
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 mt-3 pt-3 border-t border-[#2a3447]">
-                  <span>ผู้ดูแล: {item.creator.name}</span>
-                  <span className="font-bold text-[#f59e0b]">
-                    สมาชิก {item._count.members} คน
-                  </span>
+                  <span>คณะ: {item.creator.faculty}</span>
+                  <span>สาขา: {item.creator.major}</span>
                 </div>
               </Link>
-
-              {/* ฝั่งขวา: ปุ่มแก้ไขห้องเรียน (ตามจุดสีฟ้า) */}
-              {user?.role === "TEACHER" && (
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(item)}
-                    className="px-4 py-2 rounded-xl bg-[#263042] hover:bg-[#f59e0b] text-slate-200 hover:text-[#0f172a] border border-[#3a465c] hover:border-[#f59e0b] text-xs font-extrabold transition cursor-pointer"
-                  >
-                    แก้ไข
-                  </button>
-                </div>
-              )}
             </div>
           ))}
         </div>
@@ -174,7 +176,7 @@ export default function CoursesPage() {
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="px-4 py-2 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-slate-200 hover:bg-[#334155] cursor-pointer"
+                className="px-3 py-2 text-sm border border-[#3a465c] rounded-xl bg-[#263042] text-slate-200 hover:bg-[#334155] cursor-pointer"
               >
                 ยกเลิก
               </button>

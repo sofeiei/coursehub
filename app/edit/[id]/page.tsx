@@ -4,6 +4,32 @@ import { useRouter, useParams } from "next/navigation";
 
 const YEAR_LIST = Array.from({ length: 12 }, (_, i) => `ชั้นปีที่ ${i + 1}`);
 
+const FACULTY_MAJORS: Record<string, string[]> = {
+  "Faculty of Hospitality and Tourism": [
+    "International Hotel, Event, and Restaurant Management",
+    "Tourism and Aviation Business Management",
+    "Entrepreneurship and Business Innovation",
+  ],
+  "Faculty of International Studies": [
+    "International Business",
+    "English for International Business",
+    "Language and Culture (Majors: Chinese, Korean, Thai, European)",
+  ],
+  "Faculty of Technology and Environment": [
+    "Environmental Science and Technology",
+    "Marine Science and Coastal Management",
+    "Geoinformatics",
+  ],
+  "College of Computing": [
+    "Computing",
+    "Digital Engineering",
+    "Digital Business",
+    "Artificial Intelligence and System Engineering (AISE)",
+  ],
+};
+
+const FACULTIES = Object.keys(FACULTY_MAJORS);
+
 function resolveInitialYear(studentId: string, savedYear?: string | null): string {
   if (savedYear) {
     const parsed = Number(String(savedYear).replace(/\D/g, ""));
@@ -33,9 +59,16 @@ export default function EditStudent() {
     major: "",
     image: "",
   });
+
   const [isYearOpen, setIsYearOpen] = useState(false);
+  const [isFacultyOpen, setIsFacultyOpen] = useState(false);
+  const [isMajorOpen, setIsMajorOpen] = useState(false);
+
   const yearDropdownRef = useRef<HTMLDivElement>(null);
+  const facultyDropdownRef = useRef<HTMLDivElement>(null);
+  const majorDropdownRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -47,11 +80,15 @@ export default function EditStudent() {
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        yearDropdownRef.current &&
-        !yearDropdownRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Node;
+      if (yearDropdownRef.current && !yearDropdownRef.current.contains(target)) {
         setIsYearOpen(false);
+      }
+      if (facultyDropdownRef.current && !facultyDropdownRef.current.contains(target)) {
+        setIsFacultyOpen(false);
+      }
+      if (majorDropdownRef.current && !majorDropdownRef.current.contains(target)) {
+        setIsMajorOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -79,9 +116,23 @@ export default function EditStudent() {
         if (data.error) {
           setError(data.error);
         } else {
-          const parts = (data.facultyMajor || "").split(/\s*-\s*/);
-          const facultyVal = parts[0] || "";
-          const majorVal = parts.slice(1).join(" - ") || "";
+          const rawFM = (data.facultyMajor || "").trim();
+          let facultyVal = "";
+          let majorVal = "";
+
+          const matchedFaculty = FACULTIES.find((f) => rawFM.startsWith(f));
+          if (matchedFaculty) {
+            facultyVal = matchedFaculty;
+            majorVal = rawFM
+              .slice(matchedFaculty.length)
+              .replace(/^\s*-\s*/, "")
+              .trim();
+          } else {
+            const parts = rawFM.split(/\s*-\s*/);
+            facultyVal = parts[0] || "";
+            majorVal = parts.slice(1).join(" - ") || "";
+          }
+
           const initialYear = resolveInitialYear(data.studentId || "", data.year);
 
           setFormData({
@@ -177,13 +228,15 @@ export default function EditStudent() {
     );
   }
 
+  const availableMajors = FACULTY_MAJORS[formData.faculty] || [];
+
   return (
     <div className="max-w-md mx-auto bg-[#151c2c] p-8 rounded-3xl shadow-xl border border-[#2a3447] mt-10 relative">
       <h2 className="text-3xl font-extrabold text-white mb-6 text-center">แก้ไขข้อมูล</h2>
 
       {error && (
         <div className="bg-red-500/15 text-red-300 p-4 rounded-2xl mb-6 text-sm font-bold text-center border border-red-500/30">
-          - {error}
+          {error}
         </div>
       )}
 
@@ -288,7 +341,11 @@ export default function EditStudent() {
             <label className="block text-sm font-bold text-white ml-1">ชั้นปี</label>
             <button
               type="button"
-              onClick={() => setIsYearOpen((prev) => !prev)}
+              onClick={() => {
+                setIsYearOpen((prev) => !prev);
+                setIsFacultyOpen(false);
+                setIsMajorOpen(false);
+              }}
               className={`w-full h-[52px] px-3 bg-[#263042] text-white rounded-2xl mt-1.5 border transition-all flex items-center justify-between gap-1 cursor-pointer ${
                 isYearOpen
                   ? "border-[#f59e0b] ring-2 ring-[#f59e0b]"
@@ -355,27 +412,169 @@ export default function EditStudent() {
           </div>
 
           {/* ช่องที่ 2: คณะ */}
-          <div className="min-w-0">
+          <div ref={facultyDropdownRef} className="relative min-w-0">
             <label className="block text-sm font-bold text-white ml-1">คณะ</label>
-            <input
-              type="text"
-              placeholder="Ex. CoC"
-              className="w-full h-[52px] px-3 bg-[#263042] text-white placeholder-[#7f8999] rounded-2xl mt-1.5 outline-none focus:ring-2 focus:ring-[#f59e0b] focus:border-[#f59e0b] transition-all border border-[#3a465c] text-xs sm:text-sm"
-              value={formData.faculty}
-              onChange={(e) => setFormData({ ...formData, faculty: e.target.value })}
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setIsFacultyOpen((prev) => !prev);
+                setIsYearOpen(false);
+                setIsMajorOpen(false);
+              }}
+              title={formData.faculty || "เลือกคณะ"}
+              className={`w-full h-[52px] px-3 bg-[#263042] text-white rounded-2xl mt-1.5 border transition-all flex items-center justify-between gap-1 cursor-pointer ${
+                isFacultyOpen
+                  ? "border-[#f59e0b] ring-2 ring-[#f59e0b]"
+                  : "border-[#3a465c] hover:border-slate-500"
+              }`}
+            >
+              <span
+                className={`font-bold text-xs sm:text-sm truncate ${
+                  formData.faculty ? "text-[#f59e0b]" : "text-[#7f8999]"
+                }`}
+              >
+                {formData.faculty || "เลือกคณะ"}
+              </span>
+              <svg
+                className={`w-4 h-4 text-slate-300 shrink-0 transition-transform duration-200 ${
+                  isFacultyOpen ? "rotate-180 text-[#f59e0b]" : ""
+                }`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            {isFacultyOpen && (
+              <div className="absolute left-1/2 -translate-x-1/2 w-72 mt-2 max-h-60 overflow-y-auto bg-[#1e2638] border border-[#3a465c] rounded-2xl shadow-2xl divide-y divide-[#2a3447] z-30">
+                {FACULTIES.map((fac) => {
+                  const isSelected = formData.faculty === fac;
+                  return (
+                    <button
+                      key={fac}
+                      type="button"
+                      onClick={() => {
+                        setFormData({
+                          ...formData,
+                          faculty: fac,
+                          // รีเซ็ตสาขาทุกครั้งที่เปลี่ยนคณะ
+                          major: formData.faculty === fac ? formData.major : "",
+                        });
+                        setIsFacultyOpen(false);
+                      }}
+                      className={`w-full px-3.5 py-3 text-left text-xs font-bold flex items-start gap-2.5 transition cursor-pointer ${
+                        isSelected
+                          ? "bg-[#2a3447] text-white"
+                          : "text-slate-200 hover:bg-[#263042]"
+                      }`}
+                    >
+                      <span className="w-4 mt-0.5 shrink-0 flex items-center justify-center text-[#f59e0b]">
+                        {isSelected && (
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={3}
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M5 13l4 4L19 7"
+                            />
+                          </svg>
+                        )}
+                      </span>
+                      <span className="leading-snug">{fac}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* ช่องที่ 3: สาขา */}
-          <div className="min-w-0">
+          {/* ช่องที่ 3: สาขา (เปลี่ยนอัตโนมัติตามคณะที่เลือก) */}
+          <div ref={majorDropdownRef} className="relative min-w-0">
             <label className="block text-sm font-bold text-white ml-1">สาขา</label>
-            <input
-              type="text"
-              placeholder="Ex. AISE"
-              className="w-full h-[52px] px-3 bg-[#263042] text-white placeholder-[#7f8999] rounded-2xl mt-1.5 outline-none focus:ring-2 focus:ring-[#f59e0b] focus:border-[#f59e0b] transition-all border border-[#3a465c] text-xs sm:text-sm"
-              value={formData.major}
-              onChange={(e) => setFormData({ ...formData, major: e.target.value })}
-            />
+            <button
+              type="button"
+              disabled={!formData.faculty}
+              onClick={() => {
+                setIsMajorOpen((prev) => !prev);
+                setIsYearOpen(false);
+                setIsFacultyOpen(false);
+              }}
+              title={formData.major || (formData.faculty ? "เลือกสาขา" : "เลือกคณะก่อน")}
+              className={`w-full h-[52px] px-3 bg-[#263042] text-white rounded-2xl mt-1.5 border transition-all flex items-center justify-between gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isMajorOpen
+                  ? "border-[#f59e0b] ring-2 ring-[#f59e0b]"
+                  : "border-[#3a465c] hover:border-slate-500"
+              }`}
+            >
+              <span
+                className={`font-bold text-xs sm:text-sm truncate ${
+                  formData.major ? "text-[#f59e0b]" : "text-[#7f8999]"
+                }`}
+              >
+                {formData.major || (formData.faculty ? "เลือกสาขา" : "เลือกคณะ")}
+              </span>
+              <svg
+                className={`w-4 h-4 text-slate-300 shrink-0 transition-transform duration-200 ${
+                  isMajorOpen ? "rotate-180 text-[#f59e0b]" : ""
+                }`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            {isMajorOpen && availableMajors.length > 0 && (
+              <div className="absolute right-0 w-72 mt-2 max-h-60 overflow-y-auto bg-[#1e2638] border border-[#3a465c] rounded-2xl shadow-2xl divide-y divide-[#2a3447] z-30">
+                {availableMajors.map((maj) => {
+                  const isSelected = formData.major === maj;
+                  return (
+                    <button
+                      key={maj}
+                      type="button"
+                      onClick={() => {
+                        setFormData({ ...formData, major: maj });
+                        setIsMajorOpen(false);
+                      }}
+                      className={`w-full px-3.5 py-3 text-left text-xs font-bold flex items-start gap-2.5 transition cursor-pointer ${
+                        isSelected
+                          ? "bg-[#2a3447] text-white"
+                          : "text-slate-200 hover:bg-[#263042]"
+                      }`}
+                    >
+                      <span className="w-4 mt-0.5 shrink-0 flex items-center justify-center text-[#f59e0b]">
+                        {isSelected && (
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={3}
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M5 13l4 4L19 7"
+                            />
+                          </svg>
+                        )}
+                      </span>
+                      <span className="leading-snug">{maj}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 

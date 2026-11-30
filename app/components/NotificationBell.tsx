@@ -154,9 +154,9 @@ export default function NotificationBell() {
                               markAsRead(notif.id);
                               setIsOpen(false);
                             }}
-                            className="text-[11px] font-bold text-sky-400 hover:underline"
+                            className="text-[11px] font-bold text-sky-400 hover:underline cursor-pointer"
                           >
-                            เปิดดูรายการ →
+                            เปิดดูรายการ
                           </Link>
                         ) : (
                           !notif.isRead && (

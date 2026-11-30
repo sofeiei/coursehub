@@ -55,6 +55,7 @@ model StudentGroup {
   id          Int                  @id @default(autoincrement())
   name        String
   description String?
+  faculty     String?
   createdAt   DateTime             @default(now())
   creatorId   Int
   creator     User                 @relation("GroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)

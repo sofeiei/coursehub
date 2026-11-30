@@ -4,111 +4,6 @@ import { authorizeApi } from "@/lib/session";
 
 type Context = { params: Promise<{ id: string; sectionId: string }> };
 
-export async function DELETE(req: Request, { params }: Context) {
-  const auth = await authorizeApi("TEACHER");
-  if ("response" in auth) return auth.response;
-
-  const { id, sectionId } = await params;
-  const groupId = Number(id);
-  const secId = Number(sectionId);
-
-  try {
-    const group = await prisma.studentGroup.findFirst({
-      where: { id: groupId, creatorId: auth.user.id },
-    });
-    if (!group) {
-      return NextResponse.json({ error: "ไม่มีสิทธิ์จัดการกลุ่มนี้" }, { status: 404 });
-    }
-
-    await prisma.groupSection.deleteMany({
-      where: { id: secId, groupId },
-    });
-
-    return NextResponse.json({ message: "ลบหัวข้อสำเร็จ" });
-  } catch {
-    return NextResponse.json({ error: "ลบหัวข้อไม่สำเร็จ" }, { status: 500 });
-  }
-}
-
-import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { authorizeApi } from "@/lib/session";
-
-type Context = { params: Promise<{ id: string; sectionId: string }> };
-
-export async function POST(req: Request, { params }: Context) {
-  const auth = await authorizeApi("TEACHER");
-  if ("response" in auth) return auth.response;
-
-  const { id, sectionId } = await params;
-  const groupId = Number(id);
-  const secId = Number(sectionId);
-
-  try {
-    const section = await prisma.groupSection.findFirst({
-      where: {
-        id: secId,
-        group: { id: groupId, creatorId: auth.user.id },
-      },
-    });
-    if (!section) {
-      return NextResponse.json({ error: "ไม่พบหัวข้อหรือไม่มีสิทธิ์จัดการ" }, { status: 404 });
-    }
-
-    const body = await req.json();
-    const title = typeof body.title === "string" ? body.title.trim() : "";
-    const description = typeof body.description === "string" ? body.description.trim() : "";
-    const type = body.type === "MATERIAL" ? "MATERIAL" : "ASSIGNMENT";
-    const openedAt = body.openedAt ? new Date(body.openedAt) : null;
-    const dueDate = body.dueDate ? new Date(body.dueDate) : null;
-
-    if (type === "ASSIGNMENT" && !title) {
-      return NextResponse.json({ error: "กรุณากรอกชื่องาน/รายการ" }, { status: 400 });
-    }
-    if (title.length > 200) {
-      return NextResponse.json({ error: "ชื่อรายการยาวเกิน 200 ตัวอักษร" }, { status: 400 });
-    }
-
-    const item = await prisma.groupItem.create({
-      data: {
-        title,
-        description: description || null,
-        type,
-        openedAt: openedAt && !isNaN(openedAt.getTime()) ? openedAt : null,
-        dueDate: dueDate && !isNaN(dueDate.getTime()) ? dueDate : null,
-        sectionId: secId,
-      },
-    });
-
-    if (type === "ASSIGNMENT") {
-      const members = await prisma.studentGroupMember.findMany({
-        where: { groupId },
-        include: { student: true },
-      });
-      const studentCodes = members.map((m) => m.student.studentId);
-      const usersToNotify = await prisma.user.findMany({
-        where: { studentId: { in: studentCodes } },
-        select: { id: true },
-      });
-
-      if (usersToNotify.length > 0) {
-        await prisma.notification.createMany({
-          data: usersToNotify.map((u) => ({
-            userId: u.id,
-            title: "มีงานใหม่ที่ได้รับมอบหมาย",
-            message: `อาจารย์สั่งงาน "${title}" ในหัวข้อ ${section.title}`,
-            link: `/courses/${groupId}`,
-          })),
-        });
-      }
-    }
-
-    return NextResponse.json(item, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "เพิ่มรายการไม่สำเร็จ" }, { status: 500 });
-  }
-}
-
 export async function PATCH(req: Request, { params }: Context) {
   const auth = await authorizeApi("TEACHER");
   if ("response" in auth) return auth.response;
@@ -118,75 +13,53 @@ export async function PATCH(req: Request, { params }: Context) {
   const secId = Number(sectionId);
 
   try {
-    const section = await prisma.groupSection.findFirst({
+    const body = await req.json();
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+
+    if (!title || title.length > 200) {
+      return NextResponse.json({ error: "กรุณากรอกชื่อหัวข้อ" }, { status: 400 });
+    }
+
+    const updated = await prisma.groupSection.updateMany({
       where: {
         id: secId,
         group: { id: groupId, creatorId: auth.user.id },
       },
-    });
-    if (!section) {
-      return NextResponse.json({ error: "ไม่มีสิทธิ์แก้ไขรายการนี้" }, { status: 404 });
-    }
-
-    const body = await req.json();
-    const itemId = Number(body.itemId);
-    const title = typeof body.title === "string" ? body.title.trim() : "";
-    const description = typeof body.description === "string" ? body.description.trim() : "";
-    const type = body.type === "MATERIAL" ? "MATERIAL" : "ASSIGNMENT";
-    const openedAt = body.openedAt ? new Date(body.openedAt) : null;
-    const dueDate = body.dueDate ? new Date(body.dueDate) : null;
-
-    if (!itemId) {
-      return NextResponse.json({ error: "ไม่พบรหัสรายการ" }, { status: 400 });
-    }
-    if (type === "ASSIGNMENT" && !title) {
-      return NextResponse.json({ error: "กรุณากรอกชื่องาน/รายการ" }, { status: 400 });
-    }
-
-    await prisma.groupItem.updateMany({
-      where: { id: itemId, sectionId: secId },
-      data: {
-        title,
-        description: description || null,
-        type,
-        openedAt: openedAt && !isNaN(openedAt.getTime()) ? openedAt : null,
-        dueDate: dueDate && !isNaN(dueDate.getTime()) ? dueDate : null,
-      },
+      data: { title },
     });
 
-    return NextResponse.json({ message: "แก้ไขรายการสำเร็จ" });
+    if (updated.count === 0) {
+      return NextResponse.json({ error: "ไม่พบหัวข้อหรือไม่มีสิทธิ์แก้ไข" }, { status: 404 });
+    }
+
+    return NextResponse.json({ message: "แก้ไขหัวข้อสำเร็จ" });
   } catch {
-    return NextResponse.json({ error: "แก้ไขรายการไม่สำเร็จ" }, { status: 500 });
+    return NextResponse.json({ error: "แก้ไขหัวข้อไม่สำเร็จ" }, { status: 500 });
   }
 }
 
-export async function DELETE(req: Request, { params }: Context) {
+export async function DELETE(_req: Request, { params }: Context) {
   const auth = await authorizeApi("TEACHER");
   if ("response" in auth) return auth.response;
 
   const { id, sectionId } = await params;
   const groupId = Number(id);
   const secId = Number(sectionId);
-  const { searchParams } = new URL(req.url);
-  const itemId = Number(searchParams.get("itemId"));
 
   try {
-    const section = await prisma.groupSection.findFirst({
+    const deleted = await prisma.groupSection.deleteMany({
       where: {
         id: secId,
         group: { id: groupId, creatorId: auth.user.id },
       },
     });
-    if (!section) {
-      return NextResponse.json({ error: "ไม่มีสิทธิ์จัดการ" }, { status: 404 });
+
+    if (deleted.count === 0) {
+      return NextResponse.json({ error: "ไม่พบหัวข้อหรือไม่มีสิทธิ์ลบ" }, { status: 404 });
     }
 
-    await prisma.groupItem.deleteMany({
-      where: { id: itemId, sectionId: secId },
-    });
-
-    return NextResponse.json({ message: "ลบรายการสำเร็จ" });
+    return NextResponse.json({ message: "ลบหัวข้อสำเร็จ" });
   } catch {
-    return NextResponse.json({ error: "ลบรายการไม่สำเร็จ" }, { status: 500 });
+    return NextResponse.json({ error: "ลบหัวข้อไม่สำเร็จ" }, { status: 500 });
   }
 }
